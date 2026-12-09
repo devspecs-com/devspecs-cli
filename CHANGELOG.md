@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fixed `ds task checkpoint` file names colliding when slices of one task are
+  checkpointed in the same second on separate branches or worktrees. New
+  checkpoints are named `checkpoints/<timestamp>-<target>-<stage>.json|.md`
+  (with a `-N` suffix for same-second repeats of one target). Existing
+  `<timestamp>-<stage>` files are still read everywhere. A slice checkpoint
+  now leaves the task-level `updated_at` in `task.json` unchanged and edits
+  only its own slice entry, so parallel slice branches merge cleanly; status
+  and other readers still report the newest checkpoint time.
+
 ## v1.5.0 - 2026-10-01
 
 - Added experimental repo-scoped `ds hub` for local coordination: discoverable

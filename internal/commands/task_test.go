@@ -4109,8 +4109,8 @@ func TestTask_CheckpointDraftPreviewsWithoutMutation(t *testing.T) {
 	assert.False(t, draft.Mutates)
 	assert.Equal(t, "draft_a01_validated", draft.CheckpointID)
 	assert.Equal(t, "A01", draft.Slice)
-	assert.Equal(t, "checkpoints/<timestamp>-validated.md", draft.CheckpointPathHint)
-	assert.Equal(t, "checkpoints/<timestamp>-validated.json", draft.CheckpointJSONHint)
+	assert.Equal(t, "checkpoints/<timestamp>-a01-validated.md", draft.CheckpointPathHint)
+	assert.Equal(t, "checkpoints/<timestamp>-a01-validated.json", draft.CheckpointJSONHint)
 
 	assert.Equalf(t, startOut.ResultPath, draft.ResultPath,
 		"draft result path = %q, want %q", draft.ResultPath, startOut.ResultPath)
@@ -4120,8 +4120,8 @@ func TestTask_CheckpointDraftPreviewsWithoutMutation(t *testing.T) {
 		"created_at: <generated-at-checkpoint>", "draft markdown missing %q:\n%s", "created_at: <generated-at-checkpoint>", draft.CheckpointMarkdown,
 	)
 	assert.Containsf(t, draft.CheckpointMarkdown,
-		"checkpoint_json: checkpoints/<timestamp>-validated.json", "draft markdown missing %q:\n%s",
-		"checkpoint_json: checkpoints/<timestamp>-validated.json", draft.CheckpointMarkdown,
+		"checkpoint_json: checkpoints/<timestamp>-a01-validated.json", "draft markdown missing %q:\n%s",
+		"checkpoint_json: checkpoints/<timestamp>-a01-validated.json", draft.CheckpointMarkdown,
 	)
 	assert.Containsf(t, draft.CheckpointMarkdown,
 		"wired a checkpoint draft preview", "draft markdown missing %q:\n%s", "wired a checkpoint draft preview", draft.CheckpointMarkdown)
@@ -4140,11 +4140,11 @@ func TestTask_CheckpointDraftPreviewsWithoutMutation(t *testing.T) {
 		"Created At: <generated-at-checkpoint>", "draft result append missing %q:\n%s", "Created At: <generated-at-checkpoint>", draft.ResultAppendMarkdown,
 	)
 	assert.Containsf(t, draft.ResultAppendMarkdown,
-		"Source: `checkpoints/<timestamp>-validated.md`", "draft result append missing %q:\n%s",
-		"Source: `checkpoints/<timestamp>-validated.md`", draft.ResultAppendMarkdown)
+		"Source: `checkpoints/<timestamp>-a01-validated.md`", "draft result append missing %q:\n%s",
+		"Source: `checkpoints/<timestamp>-a01-validated.md`", draft.ResultAppendMarkdown)
 	assert.Containsf(t, draft.ResultAppendMarkdown,
-		"Structured Evidence: `checkpoints/<timestamp>-validated.json`", "draft result append missing %q:\n%s",
-		"Structured Evidence: `checkpoints/<timestamp>-validated.json`", draft.ResultAppendMarkdown)
+		"Structured Evidence: `checkpoints/<timestamp>-a01-validated.json`", "draft result append missing %q:\n%s",
+		"Structured Evidence: `checkpoints/<timestamp>-a01-validated.json`", draft.ResultAppendMarkdown)
 	assert.Containsf(t, draft.ResultAppendMarkdown,
 		"Evidence for decision: 1 file(s) read; 1 file(s) edited; 1 test command(s)", "draft result append missing %q:\n%s",
 		"Evidence for decision: 1 file(s) read; 1 file(s) edited; 1 test command(s)", draft.ResultAppendMarkdown,
@@ -4217,8 +4217,8 @@ func TestTask_CheckpointDraftHumanOutput(t *testing.T) {
 		"No files were written. Lifecycle state, result files, and index state are unchanged.", "draft human output missing %q:\n%s",
 		"No files were written. Lifecycle state, result files, and index state are unchanged.", got)
 	assert.Containsf(t, got,
-		"Would write checkpoint: checkpoints/<timestamp>-implemented.md", "draft human output missing %q:\n%s",
-		"Would write checkpoint: checkpoints/<timestamp>-implemented.md", got)
+		"Would write checkpoint: checkpoints/<timestamp>-a01-implemented.md", "draft human output missing %q:\n%s",
+		"Would write checkpoint: checkpoints/<timestamp>-a01-implemented.md", got)
 	assert.Containsf(t, got,
 		"Checkpoint preview:",
 		"draft human output missing %q:\n%s",
@@ -5156,7 +5156,8 @@ func TestTaskSliceAddAfter_WithLongTitle_CountsFollowUpOrdinalInSlugBudget(t *te
 	assert.Equal(t, "B01-1-repairing-the-lifecycle-status-projection-for-regulated-pilot-plan.md", filepath.Base(out.Slice.PlanPath))
 }
 
-func TestTaskCheckpoint_WithWordSafeSliceSlugs_KeepsStageOnlyCheckpointStem(t *testing.T) {
+// The checkpoint stem carries the target ID, never the slice title slug.
+func TestTaskCheckpoint_WithWordSafeSliceSlugs_KeepsTargetStageCheckpointStem(t *testing.T) {
 	setupLifecycleTask(t)
 	cmd := NewTaskCmd()
 	cmd.SetArgs([]string{
@@ -5175,8 +5176,8 @@ func TestTaskCheckpoint_WithWordSafeSliceSlugs_KeepsStageOnlyCheckpointStem(t *t
 	require.NoError(t, err)
 	var out taskCheckpointOutput
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &out))
-	assert.Regexp(t, `^\d{8}-\d{6}-implemented\.md$`, filepath.Base(out.CheckpointPath))
-	assert.Regexp(t, `^\d{8}-\d{6}-implemented\.json$`, filepath.Base(out.CheckpointJSONPath))
+	assert.Regexp(t, `^\d{8}-\d{6}-b01-implemented\.md$`, filepath.Base(out.CheckpointPath))
+	assert.Regexp(t, `^\d{8}-\d{6}-b01-implemented\.json$`, filepath.Base(out.CheckpointJSONPath))
 }
 
 const (
