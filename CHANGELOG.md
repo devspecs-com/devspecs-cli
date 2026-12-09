@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.5.1 - 2026-12-09
 
 - Fixed `ds task checkpoint` file names colliding when slices of one task are
   checkpointed in the same second on separate branches or worktrees. New
