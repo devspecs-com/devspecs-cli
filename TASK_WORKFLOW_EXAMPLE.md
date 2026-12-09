@@ -207,8 +207,8 @@ $ ds task checkpoint weekly-digest \
 Updated A01: stage=started decision=continue
 Manifest: <repo>/devspecs/tasks/weekly-digest/task.json
 Index: <repo>/devspecs/tasks/weekly-digest/A00-index.md
-Recorded checkpoint: <repo>/devspecs/tasks/weekly-digest/checkpoints/20260609-134754-validated.md
-Structured checkpoint: <repo>/devspecs/tasks/weekly-digest/checkpoints/20260609-134754-validated.json
+Recorded checkpoint: <repo>/devspecs/tasks/weekly-digest/checkpoints/20260609-134754-a01-validated.md
+Structured checkpoint: <repo>/devspecs/tasks/weekly-digest/checkpoints/20260609-134754-a01-validated.json
 Updated result: <repo>/devspecs/tasks/weekly-digest/A01-trace-existing-digest-behavior-and-tests-result.md
 ```
 
@@ -256,7 +256,7 @@ Status: packed
 Updated At: 2026-06-09T13:47:54Z
 Next: A02 - Add weekly digest scheduling contract
 Run: ds apply weekly-digest
-A01: Trace existing digest behavior and tests [slice] stage=validated decision=promote checkpoint=checkpoints/20260609-134754-validated.md checkpoint_id=cp_20260609T134754Z_a01_validated
+A01: Trace existing digest behavior and tests [slice] stage=validated decision=promote checkpoint=checkpoints/20260609-134754-a01-validated.md checkpoint_id=cp_20260609T134754Z_a01_validated
 A02: Add weekly digest scheduling contract [slice]
 ```
 

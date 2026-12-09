@@ -5215,7 +5215,7 @@ func runTaskCheckpoint(cmd *cobra.Command, taskID string, opts taskCheckpointOpt
 	if strings.TrimSpace(selectedSlice.Result) == "" {
 		return fmt.Errorf("selected task slice %q has no result artifact", selectedSlice.ID)
 	}
-	now := time.Now().UTC()
+	now := taskCheckpointClock().UTC()
 	if opts.Draft {
 		return runTaskCheckpointDraft(cmd, taskID, repoRoot, workspace, manifest, selectedSlice, opts, now)
 	}
@@ -5238,6 +5238,7 @@ func runTaskCheckpoint(cmd *cobra.Command, taskID string, opts taskCheckpointOpt
 	if err != nil {
 		return err
 	}
+	persistedUpdatedAt := manifest.UpdatedAt
 	manifest, err = reconcileTaskManifestLifecycle(workspace, manifest)
 	if err != nil {
 		return fmt.Errorf("reconcile task checkpoint events: %w", err)
@@ -5262,7 +5263,7 @@ func runTaskCheckpoint(cmd *cobra.Command, taskID string, opts taskCheckpointOpt
 	if err := os.MkdirAll(checkpointDir, 0o755); err != nil {
 		return fmt.Errorf("create checkpoint dir: %w", err)
 	}
-	checkpointStemBase := fmt.Sprintf("%s-%s", now.Format("20060102-150405"), sanitizeTaskFilename(opts.Stage))
+	checkpointStemBase := taskCheckpointStem(now.Format("20060102-150405"), selectedSlice.ID, opts.Stage)
 	checkpointStem, checkpointPath, checkpointJSONPath, err := nextTaskCheckpointPaths(checkpointDir, checkpointStemBase)
 	if err != nil {
 		return err
@@ -5287,7 +5288,7 @@ func runTaskCheckpoint(cmd *cobra.Command, taskID string, opts taskCheckpointOpt
 	applyTaskTargetState(&manifest, selectedSlice.ID, opts.Stage, opts.Decision, now)
 	applyTaskDurabilityReview(&manifest, selectedSlice, opts, now)
 	applyTaskTargetCheckpointRefs(&manifest, selectedSlice.ID, checkpointID, taskRelativePath(workspace, checkpointPath), jsonRel)
-	if err := writeTaskManifest(filepath.Join(workspace, taskManifestFilename), manifest); err != nil {
+	if err := writeTaskManifest(filepath.Join(workspace, taskManifestFilename), taskManifestForSliceCheckpointWrite(manifest, selectedSlice.ID, persistedUpdatedAt)); err != nil {
 		return fmt.Errorf("checkpoint event %s was published, but task.json projection failed; do not retry blindly: %w", checkpointID, err)
 	}
 	if err := mutationLease.Release(); err != nil {
@@ -5388,7 +5389,7 @@ func refreshCheckpointThreadProjection(repoRoot, taskWorkspace string, manifest 
 
 func runTaskCheckpointDraft(cmd *cobra.Command, taskID, repoRoot, workspace string, manifest taskManifest, selectedSlice taskSliceArtifact, opts taskCheckpointOptions, now time.Time) error {
 	checkpointID := taskCheckpointDraftID(selectedSlice.ID, opts.Stage)
-	checkpointRel, checkpointJSONRel := taskCheckpointDraftRelPaths(opts.Stage)
+	checkpointRel, checkpointJSONRel := taskCheckpointDraftRelPaths(selectedSlice.ID, opts.Stage)
 	checkpointPathHint := filepath.Join(workspace, filepath.FromSlash(checkpointRel))
 	checkpointJSONPathHint := filepath.Join(workspace, filepath.FromSlash(checkpointJSONRel))
 	record := buildTaskCheckpointRecord(manifest, opts, selectedSlice, checkpointID, now, repoRoot)
@@ -5564,6 +5565,10 @@ func captureTaskCheckpointGitEvidence(repoRoot string, opts taskCheckpointOption
 	return opts
 }
 
+// taskCheckpointClock is the time source for checkpoint writes. Tests pin it to
+// reproduce same-second checkpoints from parallel slices.
+var taskCheckpointClock = time.Now
+
 func taskCheckpointDraftID(target, stage string) string {
 	parts := []string{
 		"draft",
@@ -5580,13 +5585,44 @@ func taskCheckpointDraftID(target, stage string) string {
 	return strings.Join(kept, "_")
 }
 
-func taskCheckpointDraftRelPaths(stage string) (string, string) {
-	slug := sanitizeTaskFilename(stage)
-	if slug == "" {
-		slug = "checkpoint"
-	}
-	stem := "<timestamp>-" + slug
+func taskCheckpointDraftRelPaths(target, stage string) (string, string) {
+	stem := taskCheckpointStem("<timestamp>", target, stage)
 	return filepath.ToSlash(filepath.Join("checkpoints", stem+".md")), filepath.ToSlash(filepath.Join("checkpoints", stem+".json"))
+}
+
+// taskCheckpointStem names checkpoint files <timestamp>-<target>-<stage>. The
+// target keeps same-second checkpoints of different slices, written on separate
+// branches or worktrees, from adding the same path. Readers never parse these
+// names: they glob checkpoints/*.json and trust the record, so legacy
+// <timestamp>-<stage> files written by ds <= 1.5.0 keep working.
+func taskCheckpointStem(timestamp, target, stage string) string {
+	stageSlug := sanitizeTaskFilename(stage)
+	if stageSlug == "" {
+		stageSlug = "checkpoint"
+	}
+	parts := []string{timestamp}
+	if targetSlug := sanitizeTaskFilename(target); targetSlug != "" {
+		parts = append(parts, targetSlug)
+	}
+	return strings.Join(append(parts, stageSlug), "-")
+}
+
+// taskManifestForSliceCheckpointWrite keeps a slice checkpoint's task.json
+// write confined to that slice's entry. The task-level updated_at is left as it
+// was on disk, so parallel branches that checkpoint different slices edit
+// disjoint lines and git can merge them. Readers still see the latest time:
+// lifecycle reconciliation raises updated_at to the newest checkpoint event.
+func taskManifestForSliceCheckpointWrite(manifest taskManifest, targetID, persistedUpdatedAt string) taskManifest {
+	if strings.TrimSpace(targetID) == "" || isTaskSeriesTarget(manifest, targetID) {
+		return manifest
+	}
+	for _, slice := range manifest.Artifacts.Slices {
+		if strings.EqualFold(slice.ID, targetID) {
+			manifest.UpdatedAt = persistedUpdatedAt
+			return manifest
+		}
+	}
+	return manifest
 }
 
 func taskCheckpointID(target, stage string, now time.Time) string {
